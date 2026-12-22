@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Raccourci clavier"
+        "title": "Raccourci clavier",
+        "automatic": "Post-traitement automatique",
+        "automaticDescription": "Envoie au fournisseur sélectionné chaque transcription réalisée avec le raccourci de transcription habituel."
       },
       "api": {
         "title": "API",

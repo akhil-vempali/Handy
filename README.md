@@ -86,6 +86,12 @@ Control Handy from [Raycast](https://www.raycast.com) — start/stop recording, 
 
 [Source](https://github.com/mattiacolombomc/raycast-handy) · by [@mattiacolombomc](https://github.com/mattiacolombomc)
 
+### Automatic post-processing
+
+In **Advanced**, enable **Experimental Features** and **Post Processing**. Choose a provider and prompt in **Post Process**.
+
+The regular Transcribe shortcut skips post-processing by default. Turn on **Post-process automatically** to send each transcript from that shortcut to your selected provider. If processing fails, Handy pastes the original transcript. The dedicated post-processing hotkey works either way.
+
 ### Debug Mode
 
 Handy includes an advanced debug mode for development and troubleshooting. Access it by pressing:

@@ -485,6 +485,8 @@ pub struct AppSettings {
     pub auto_submit_key: AutoSubmitKey,
     #[serde(default = "default_post_process_enabled")]
     pub post_process_enabled: bool,
+    #[serde(default)]
+    pub post_process_on_transcribe: bool,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -1044,6 +1046,7 @@ pub fn get_default_settings() -> AppSettings {
         auto_submit: default_auto_submit(),
         auto_submit_key: AutoSubmitKey::default(),
         post_process_enabled: default_post_process_enabled(),
+        post_process_on_transcribe: false,
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),
@@ -1094,6 +1097,11 @@ impl AppSettings {
     pub fn language_detection_window_samples(&self) -> usize {
         let (min, max) = LANGUAGE_DETECTION_WINDOW_SECS.into_inner();
         self.language_detection_window_secs.clamp(min, max) as usize * 16_000
+    }
+
+    /// Whether the regular Transcribe shortcut may use the configured provider.
+    pub fn auto_post_process_enabled(&self) -> bool {
+        self.post_process_enabled && self.post_process_on_transcribe
     }
 
     pub fn active_post_process_provider(&self) -> Option<&PostProcessProvider> {
@@ -1540,6 +1548,20 @@ mod tests {
 
     fn default_settings_json() -> serde_json::Value {
         serde_json::to_value(get_default_settings()).unwrap()
+    }
+
+    #[test]
+    fn automatic_post_processing_requires_a_separate_opt_in() {
+        assert!(!get_default_settings().post_process_on_transcribe);
+        let mut settings: AppSettings = serde_json::from_value(serde_json::json!({
+            "post_process_enabled": true
+        }))
+        .unwrap();
+        assert!(!settings.auto_post_process_enabled());
+        settings.post_process_on_transcribe = true;
+        assert!(settings.auto_post_process_enabled());
+        settings.post_process_enabled = false;
+        assert!(!settings.auto_post_process_enabled());
     }
 
     /// Every field must survive a partial store: a missing key must never fail

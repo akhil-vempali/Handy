@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Tastenkürzel"
+        "title": "Tastenkürzel",
+        "automatic": "Automatisch nachbearbeiten",
+        "automaticDescription": "Sendet jedes über das normale Transkriptions-Tastenkürzel erstellte Transkript an den ausgewählten Anbieter."
       },
       "api": {
         "title": "API",

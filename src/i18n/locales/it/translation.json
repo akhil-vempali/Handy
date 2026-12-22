@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Tasto di scelta rapida"
+        "title": "Tasto di scelta rapida",
+        "automatic": "Post-elaborazione automatica",
+        "automaticDescription": "Invia al provider selezionato ogni trascrizione effettuata con la scorciatoia di trascrizione abituale."
       },
       "api": {
         "title": "API",

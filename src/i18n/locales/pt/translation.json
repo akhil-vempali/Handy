@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Tecla de atalho"
+        "title": "Tecla de atalho",
+        "automatic": "Pós-processamento automático",
+        "automaticDescription": "Envia ao provedor selecionado cada transcrição feita com o atalho de transcrição habitual."
       },
       "api": {
         "title": "API",

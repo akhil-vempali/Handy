@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "快捷鍵"
+        "title": "快捷鍵",
+        "automatic": "自動後處理",
+        "automaticDescription": "將每次使用一般轉錄快捷鍵產生的逐字稿傳送給所選的供應商。"
       },
       "api": {
         "title": "API",

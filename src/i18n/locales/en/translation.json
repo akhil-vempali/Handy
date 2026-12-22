@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Hotkey"
+        "title": "Hotkey",
+        "automatic": "Post-process automatically",
+        "automaticDescription": "Send each transcript from the regular Transcribe shortcut to your selected provider."
       },
       "api": {
         "title": "API",

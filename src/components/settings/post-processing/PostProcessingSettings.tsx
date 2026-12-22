@@ -9,6 +9,7 @@ import {
   SettingContainer,
   SettingsGroup,
   Textarea,
+  ToggleSwitch,
 } from "@/components/ui";
 import { Button } from "../../ui/Button";
 import { ResetButton } from "../../ui/ResetButton";
@@ -464,6 +465,7 @@ PostProcessingSettingsPrompts.displayName = "PostProcessingSettingsPrompts";
 
 export const PostProcessingSettings: React.FC = () => {
   const { t } = useTranslation();
+  const { getSetting, updateSetting, isUpdating } = useSettings();
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
@@ -471,6 +473,17 @@ export const PostProcessingSettings: React.FC = () => {
         <ShortcutInput
           shortcutId="transcribe_with_post_process"
           descriptionMode="tooltip"
+          grouped={true}
+        />
+        <ToggleSwitch
+          checked={getSetting("post_process_on_transcribe") ?? false}
+          onChange={(enabled) =>
+            updateSetting("post_process_on_transcribe", enabled)
+          }
+          isUpdating={isUpdating("post_process_on_transcribe")}
+          label={t("settings.postProcessing.hotkey.automatic")}
+          description={t("settings.postProcessing.hotkey.automaticDescription")}
+          descriptionMode="inline"
           grouped={true}
         />
       </SettingsGroup>

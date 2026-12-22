@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Tecla de acceso rápido"
+        "title": "Tecla de acceso rápido",
+        "automatic": "Posprocesamiento automático",
+        "automaticDescription": "Envía al proveedor seleccionado cada transcripción realizada con el atajo de transcripción habitual."
       },
       "api": {
         "title": "API",

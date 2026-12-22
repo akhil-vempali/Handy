@@ -1,6 +1,6 @@
-use crate::actions::ACTION_MAP;
+use crate::actions::{ShortcutAction, TranscribeAction, ACTION_MAP};
 use crate::managers::audio::AudioRecordingManager;
-use crate::settings::ShortcutActivation;
+use crate::settings::{AppSettings, ShortcutActivation};
 use log::{debug, error, warn};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -70,6 +70,7 @@ struct PendingRelease {
 struct PendingPress {
     binding_id: String,
     hotkey_string: String,
+    auto_post_process: bool,
     /// The real key-down time, so a hold that straddles the drain is still
     /// measured from when the user pressed, not from when recording began.
     pressed_at: Instant,
@@ -102,6 +103,8 @@ enum Remembered {
 /// Bookkeeping for the key press that started the current recording.
 struct Hold {
     pressed_at: Instant,
+    /// The starting shortcut decides, even if a different source stops the take.
+    auto_post_process: bool,
     /// Recording outlives the key: the next press stops it, releases are
     /// ignored. Always set for toggle; set for hold-or-toggle once a release
     /// has been classified as a tap.
@@ -168,6 +171,7 @@ struct InputEvent {
     /// They fire on every edge by design and must never be debounced —
     /// dropping one desyncs toggle parity and wedges recording on.
     external: bool,
+    auto_post_process: bool,
     /// When the sender observed the edge, not when the coordinator thread
     /// dequeues it. The coordinator executes `Effect::Start` inline, and the
     /// first activation after startup spends hundreds of milliseconds
@@ -201,6 +205,7 @@ enum Effect {
     Stop {
         binding_id: String,
         hotkey_string: String,
+        auto_post_process: bool,
     },
 }
 
@@ -365,6 +370,7 @@ impl CoordinatorState {
                         input.binding_id
                     );
                     self.pending_press = Some(PendingPress {
+                        auto_post_process: input.auto_post_process,
                         // Toggle never ends on a release: locked from the start.
                         locked: input.mode == ShortcutActivation::Toggle,
                         binding_id: input.binding_id,
@@ -393,6 +399,7 @@ impl CoordinatorState {
                         input.hotkey_string,
                         now,
                         locked,
+                        input.auto_post_process,
                     ));
                 }
                 Stage::Recording(id) if id == &input.binding_id => {
@@ -527,6 +534,7 @@ impl CoordinatorState {
             pending.hotkey_string,
             pending.pressed_at,
             pending.locked,
+            pending.auto_post_process,
         ))
     }
 
@@ -548,9 +556,14 @@ impl CoordinatorState {
         hotkey_string: String,
         pressed_at: Instant,
         locked: bool,
+        auto_post_process: bool,
     ) -> Effect {
         self.stage = Stage::Recording(binding_id.clone());
-        self.hold = Some(Hold { pressed_at, locked });
+        self.hold = Some(Hold {
+            pressed_at,
+            locked,
+            auto_post_process,
+        });
         Effect::Start {
             binding_id,
             hotkey_string,
@@ -559,8 +572,8 @@ impl CoordinatorState {
 
     fn begin_processing(&mut self, binding_id: String, hotkey_string: String) -> Effect {
         self.stage = Stage::Processing;
-        self.hold = None;
         Effect::Stop {
+            auto_post_process: self.hold.take().is_some_and(|hold| hold.auto_post_process),
             binding_id,
             hotkey_string,
         }
@@ -654,61 +667,43 @@ impl TranscriptionCoordinator {
         Self { tx }
     }
 
-    /// Send a keyboard input event for a transcribe binding. `hold_threshold`
-    /// only matters for [`ShortcutActivation::HoldOrToggle`].
+    /// Capture the shortcut settings at key-down, including for a queued press.
     pub fn send_input(
         &self,
         binding_id: &str,
         hotkey_string: &str,
         is_pressed: bool,
-        mode: ShortcutActivation,
-        hold_threshold: Duration,
+        settings: &AppSettings,
     ) {
-        self.send(
-            binding_id,
-            hotkey_string,
+        self.send(InputEvent {
+            binding_id: binding_id.to_string(),
+            hotkey_string: hotkey_string.to_string(),
             is_pressed,
-            mode,
-            hold_threshold,
-            false,
-        );
+            mode: settings.shortcut_activation,
+            hold_threshold: Duration::from_millis(settings.hold_threshold_ms),
+            external: false,
+            auto_post_process: binding_id == "transcribe" && settings.auto_post_process_enabled(),
+            received_at: Instant::now(),
+        });
     }
 
     /// Send an external trigger (SIGUSR2, CLI flag). Always a toggle press,
     /// always exempt from debounce — see [`InputEvent::external`].
     pub fn send_external_input(&self, binding_id: &str, source: &str) {
-        self.send(
-            binding_id,
-            source,
-            true,
-            ShortcutActivation::Toggle,
-            Duration::ZERO,
-            true,
-        );
+        self.send(InputEvent {
+            binding_id: binding_id.to_string(),
+            hotkey_string: source.to_string(),
+            is_pressed: true,
+            mode: ShortcutActivation::Toggle,
+            hold_threshold: Duration::ZERO,
+            external: true,
+            auto_post_process: false,
+            received_at: Instant::now(),
+        });
     }
 
-    fn send(
-        &self,
-        binding_id: &str,
-        hotkey_string: &str,
-        is_pressed: bool,
-        mode: ShortcutActivation,
-        hold_threshold: Duration,
-        external: bool,
-    ) {
-        if self
-            .tx
-            .send(Command::Input(InputEvent {
-                binding_id: binding_id.to_string(),
-                hotkey_string: hotkey_string.to_string(),
-                is_pressed,
-                mode,
-                hold_threshold,
-                external,
-                received_at: Instant::now(),
-            }))
-            .is_err()
-        {
+    fn send(&self, input: InputEvent) {
+        if self.tx.send(Command::Input(input)).is_err() {
             warn!("Transcription coordinator channel closed");
         }
     }
@@ -747,8 +742,13 @@ fn run_effect(app: &AppHandle, state: &mut CoordinatorState, effect: Effect) {
         Effect::Stop {
             binding_id,
             hotkey_string,
+            auto_post_process,
         } => {
-            stop(app, &binding_id, &hotkey_string);
+            if auto_post_process {
+                TranscribeAction::Automatic.stop(app, &binding_id, &hotkey_string);
+            } else {
+                stop(app, &binding_id, &hotkey_string);
+            }
             emit_recording_phase(app, RecordingPhase::Stopped);
         }
     }
@@ -966,6 +966,7 @@ mod tests {
             mode: ShortcutActivation::PushToTalk,
             hold_threshold: Duration::ZERO,
             external: false,
+            auto_post_process: false,
             received_at: Instant::now(),
         }
     }
@@ -1105,6 +1106,7 @@ mod tests {
                     mode: ShortcutActivation::Toggle,
                     hold_threshold: Duration::ZERO,
                     external: true,
+                    auto_post_process: false,
                     received_at: at,
                 },
                 at,
@@ -1168,6 +1170,7 @@ mod tests {
             mode: ShortcutActivation::Toggle,
             hold_threshold: Duration::ZERO,
             external,
+            auto_post_process: false,
             received_at: Instant::now(),
         }
     }
@@ -1182,6 +1185,64 @@ mod tests {
     }
 
     const OTHER_BINDING: &str = "transcribe_with_post_process";
+
+    #[test]
+    fn only_the_regular_shortcut_can_request_automatic_post_processing() {
+        let (tx, rx) = mpsc::channel();
+        let coordinator = TranscriptionCoordinator { tx };
+        let auto_requested = || match rx.try_recv().unwrap() {
+            Command::Input(input) => input.auto_post_process,
+            _ => panic!("expected an input"),
+        };
+        let mut settings = crate::settings::get_default_settings();
+        settings.post_process_enabled = true;
+        coordinator.send_input(BINDING, "space", true, &settings);
+        assert!(!auto_requested());
+
+        settings.post_process_on_transcribe = true;
+        coordinator.send_input(BINDING, "space", true, &settings);
+        assert!(auto_requested());
+        coordinator.send_input(OTHER_BINDING, "shift+space", true, &settings);
+        assert!(!auto_requested());
+        coordinator.send_external_input(BINDING, "CLI");
+        assert!(!auto_requested());
+
+        settings.post_process_enabled = false;
+        coordinator.send_input(BINDING, "space", true, &settings);
+        assert!(!auto_requested());
+    }
+
+    #[test]
+    fn automatic_post_processing_follows_the_start_even_when_queued() {
+        let mut state = CoordinatorState::new();
+        let now = Instant::now();
+        let mut shortcut = toggle_input(false);
+        shortcut.auto_post_process = true;
+
+        // Stopping an external recording with the shortcut must keep it plain.
+        state.on_input(toggle_input(true), now);
+        let stop = state.on_input(shortcut, now + ms(100));
+        assert!(matches!(
+            stop,
+            Some(Effect::Stop {
+                auto_post_process: false,
+                ..
+            })
+        ));
+
+        let mut press = ptt_input(true);
+        press.auto_post_process = true;
+        state.on_input(press, now + ms(200));
+        state.on_processing_finished();
+        state.on_input(ptt_input(false), now + ms(300));
+        assert!(matches!(
+            state.on_grace_expired(),
+            Some(Effect::Stop {
+                auto_post_process: true,
+                ..
+            })
+        ));
+    }
 
     /// Only one press can be pending. Once a binding has claimed it, a toggle
     /// for a different binding is ignored (as it is while recording) instead of
@@ -1294,6 +1355,7 @@ mod tests {
             mode,
             hold_threshold: HOLD_THRESHOLD,
             external: false,
+            auto_post_process: false,
             received_at: Instant::now(),
         }
     }

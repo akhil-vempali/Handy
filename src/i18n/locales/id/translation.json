@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Pintasan"
+        "title": "Pintasan",
+        "automatic": "Pascaproses otomatis",
+        "automaticDescription": "Kirim setiap transkrip yang dibuat dengan pintasan transkripsi biasa ke penyedia yang dipilih."
       },
       "api": {
         "title": "API",

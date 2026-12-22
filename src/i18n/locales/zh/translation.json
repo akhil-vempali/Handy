@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "快捷键"
+        "title": "快捷键",
+        "automatic": "自动后处理",
+        "automaticDescription": "将使用常规转录快捷键生成的每份转录文本发送给所选提供商。"
       },
       "api": {
         "title": "API",

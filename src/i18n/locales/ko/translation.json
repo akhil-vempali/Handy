@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "단축키"
+        "title": "단축키",
+        "automatic": "자동 후처리",
+        "automaticDescription": "일반 음성 텍스트 변환 단축키로 만든 텍스트를 매번 선택한 제공자에게 보냅니다."
       },
       "api": {
         "title": "API",

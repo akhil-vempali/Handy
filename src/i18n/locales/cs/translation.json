@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Klávesová zkratka"
+        "title": "Klávesová zkratka",
+        "automatic": "Automatické následné zpracování",
+        "automaticDescription": "Odešle každý přepis pořízený běžnou zkratkou pro přepis vybranému poskytovateli."
       },
       "api": {
         "title": "API",

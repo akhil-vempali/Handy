@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Billentyűparancs"
+        "title": "Billentyűparancs",
+        "automatic": "Automatikus utófeldolgozás",
+        "automaticDescription": "A szokásos átírási billentyűparanccsal készült minden átiratot elküld a kiválasztott szolgáltatónak."
       },
       "api": {
         "title": "API",

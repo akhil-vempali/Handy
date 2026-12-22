@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Phím tắt"
+        "title": "Phím tắt",
+        "automatic": "Tự động xử lý sau",
+        "automaticDescription": "Gửi từng bản chép lời được tạo bằng phím tắt chuyển đổi thông thường đến nhà cung cấp đã chọn."
       },
       "api": {
         "title": "API",

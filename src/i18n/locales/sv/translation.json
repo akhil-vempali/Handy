@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Snabbkommando"
+        "title": "Snabbkommando",
+        "automatic": "Automatisk efterbearbetning",
+        "automaticDescription": "Skicka varje transkribering som görs med det vanliga kortkommandot för transkribering till den valda leverantören."
       },
       "api": {
         "title": "API",

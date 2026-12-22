@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Genvejstast"
+        "title": "Genvejstast",
+        "automatic": "Automatisk efterbehandling",
+        "automaticDescription": "Send hver transskription lavet med den normale transskriptionsgenvej til den valgte udbyder."
       },
       "api": {
         "title": "API",

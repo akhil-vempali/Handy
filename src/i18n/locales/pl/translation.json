@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Skrót klawiszowy"
+        "title": "Skrót klawiszowy",
+        "automatic": "Automatyczne przetwarzanie końcowe",
+        "automaticDescription": "Wysyłaj każdą transkrypcję utworzoną za pomocą zwykłego skrótu transkrypcji do wybranego dostawcy."
       },
       "api": {
         "title": "API",

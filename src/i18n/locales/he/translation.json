@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "קיצור מקשים"
+        "title": "קיצור מקשים",
+        "automatic": "עיבוד משלים אוטומטי",
+        "automaticDescription": "שליחת כל תמלול שנוצר באמצעות קיצור המקשים הרגיל לתמלול אל הספק שנבחר."
       },
       "api": {
         "title": "API",

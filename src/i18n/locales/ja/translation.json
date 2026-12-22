@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "ショートカット"
+        "title": "ショートカット",
+        "automatic": "自動で後処理する",
+        "automaticDescription": "通常の文字起こしショートカットで作成したテキストを毎回、選択したプロバイダーに送信します。"
       },
       "api": {
         "title": "API",

@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Sneltoets"
+        "title": "Sneltoets",
+        "automatic": "Automatische naverwerking",
+        "automaticDescription": "Stuur elk transcript dat je met de gebruikelijke dicteersneltoets maakt naar de gekozen provider."
       },
       "api": {
         "title": "API",

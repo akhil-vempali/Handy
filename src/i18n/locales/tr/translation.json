@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Kısayol Tuşu"
+        "title": "Kısayol Tuşu",
+        "automatic": "Otomatik son işlem",
+        "automaticDescription": "Normal transkripsiyon kısayoluyla oluşturulan her metni seçili sağlayıcıya gönderir."
       },
       "api": {
         "title": "API",

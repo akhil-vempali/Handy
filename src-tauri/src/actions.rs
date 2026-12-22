@@ -131,9 +131,28 @@ pub trait ShortcutAction: Send + Sync {
     fn stop(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str);
 }
 
-// Transcribe Action
-struct TranscribeAction {
-    post_process: bool,
+#[derive(Clone, Copy)]
+pub(crate) enum TranscribeAction {
+    Plain,
+    PostProcess,
+    Automatic,
+}
+
+impl TranscribeAction {
+    // History reuses this flag on retries. Only the dedicated shortcut requests
+    // post-processing beyond the current dictation.
+    fn post_process_on_retry(self) -> bool {
+        matches!(self, Self::PostProcess)
+    }
+
+    fn should_post_process(self, settings: &AppSettings) -> bool {
+        // Recheck the opt-in in case it changed while recording or transcribing.
+        match self {
+            Self::Plain => false,
+            Self::PostProcess => true,
+            Self::Automatic => settings.auto_post_process_enabled(),
+        }
+    }
 }
 
 /// Field name for structured output JSON schema
@@ -460,7 +479,14 @@ pub(crate) async fn process_transcription_output(
     transcription: &str,
     post_process: bool,
 ) -> ProcessedTranscription {
-    let settings = get_settings(app);
+    process_with_settings(&get_settings(app), transcription, post_process).await
+}
+
+async fn process_with_settings(
+    settings: &AppSettings,
+    transcription: &str,
+    post_process: bool,
+) -> ProcessedTranscription {
     let mut final_text = transcription.to_string();
     let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
@@ -470,7 +496,7 @@ pub(crate) async fn process_transcription_output(
         // A reply that's blank once cleaned is no better than none.
         let outcome = match tokio::time::timeout(
             POST_PROCESS_TIMEOUT,
-            post_process_transcription(&settings, &final_text),
+            post_process_transcription(settings, &final_text),
         )
         .await
         {
@@ -736,7 +762,7 @@ impl ShortcutAction for TranscribeAction {
         play_feedback_sound(app, SoundType::Stop);
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
-        let post_process = self.post_process;
+        let action = *self;
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -831,6 +857,8 @@ impl ShortcutAction for TranscribeAction {
                                 utils::redact_text(&transcription)
                             );
 
+                            let settings = get_settings(&ah);
+                            let post_process = action.should_post_process(&settings);
                             if post_process {
                                 if use_streaming_overlay {
                                     tm.emit_stream_working(StreamWorkKind::Polishing);
@@ -839,7 +867,7 @@ impl ShortcutAction for TranscribeAction {
                                 }
                             }
                             let Some(processed) = complete_unless_cancelled(
-                                process_transcription_output(&ah, &transcription, post_process),
+                                process_with_settings(&settings, &transcription, post_process),
                                 || rm.was_cancelled_since(cancel_generation),
                             )
                             .await
@@ -862,7 +890,7 @@ impl ShortcutAction for TranscribeAction {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
-                                    post_process,
+                                    action.post_process_on_retry(),
                                     processed.post_processed_text.clone(),
                                     processed.post_process_prompt.clone(),
                                     language,
@@ -1013,7 +1041,7 @@ impl ShortcutAction for TranscribeAction {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
-                                    post_process,
+                                    action.post_process_on_retry(),
                                     None,
                                     None,
                                     None,
@@ -1091,13 +1119,11 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     let mut map = HashMap::new();
     map.insert(
         "transcribe".to_string(),
-        Arc::new(TranscribeAction {
-            post_process: false,
-        }) as Arc<dyn ShortcutAction>,
+        Arc::new(TranscribeAction::Plain) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "transcribe_with_post_process".to_string(),
-        Arc::new(TranscribeAction { post_process: true }) as Arc<dyn ShortcutAction>,
+        Arc::new(TranscribeAction::PostProcess) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "cancel".to_string(),
@@ -1114,8 +1140,8 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
 mod tests {
     use super::{
         complete_unless_cancelled, is_blank_transcription, non_blank_post_processed_text,
-        post_process_transcription, should_use_streaming_overlay, strip_invisible_chars,
-        strip_think_block, PostProcessOutcome,
+        post_process_transcription, process_with_settings, should_use_streaming_overlay,
+        strip_invisible_chars, strip_think_block, PostProcessOutcome, TranscribeAction,
     };
     use crate::settings::{get_default_settings, AppSettings, OverlayStyle};
     use std::future;
@@ -1165,6 +1191,44 @@ mod tests {
 
     fn run_post_process(settings: &AppSettings, transcription: &str) -> PostProcessOutcome {
         tauri::async_runtime::block_on(post_process_transcription(settings, transcription))
+    }
+
+    #[test]
+    fn disabling_automatic_processing_before_output_keeps_the_explicit_shortcut() {
+        let mut settings = get_default_settings();
+        settings.post_process_enabled = true;
+        settings.post_process_on_transcribe = true;
+        assert!(TranscribeAction::Automatic.should_post_process(&settings));
+        assert!(TranscribeAction::PostProcess.should_post_process(&settings));
+        assert!(!TranscribeAction::Plain.should_post_process(&settings));
+        assert!(!TranscribeAction::Automatic.post_process_on_retry());
+        assert!(TranscribeAction::PostProcess.post_process_on_retry());
+
+        settings.post_process_on_transcribe = false;
+        assert!(!TranscribeAction::Automatic.should_post_process(&settings));
+        assert!(TranscribeAction::PostProcess.should_post_process(&settings));
+    }
+
+    #[test]
+    fn automatic_and_explicit_processing_share_one_pass_and_the_same_fallback() {
+        let success = r#"{"choices":[{"message":{"content":"polished"}}]}"#;
+        let blank = r#"{"choices":[{"message":{"content":"  "}}]}"#;
+        for (action, reply, expected, failed) in [
+            (TranscribeAction::Automatic, success, "polished", false),
+            (TranscribeAction::PostProcess, success, "polished", false),
+            (TranscribeAction::Automatic, blank, "original", true),
+        ] {
+            let mut settings = post_process_settings(&serve_once(reply));
+            settings.post_process_enabled = true;
+            settings.post_process_on_transcribe = true;
+            let result = tauri::async_runtime::block_on(process_with_settings(
+                &settings,
+                "original",
+                action.should_post_process(&settings),
+            ));
+            assert_eq!(result.final_text, expected);
+            assert_eq!(result.post_process_failed, failed);
+        }
     }
 
     #[test]

@@ -631,7 +631,9 @@
     },
     "postProcessing": {
       "hotkey": {
-        "title": "Drecera de teclat"
+        "title": "Drecera de teclat",
+        "automatic": "Postprocessament automàtic",
+        "automaticDescription": "Envia al proveïdor seleccionat cada transcripció feta amb la drecera de transcripció habitual."
       },
       "api": {
         "title": "API",
